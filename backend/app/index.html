@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mapa de Puntos de Interés</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
+
+    <style>
+        #map {
+            height: 100vh;
+        }
+
+        /* Estilo de la leyenda */
+        .info.legend {
+            background: white;
+            padding: 10px;
+            line-height: 18px;
+            color: #333;
+            border-radius: 5px;
+            box-shadow: 0 0 5px rgba(0,0,0,0.3);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+
+<script>
+    // Inicializar mapa en Guatemala
+    var map = L.map('map').setView([14.6349, -90.5133], 13);
+
+    // Mapa base
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    // Función para iconos por categoría
+    function getIcon(categoria) {
+        if (categoria === "cultural") return "https://maps.google.com/mapfiles/ms/icons/blue-dot.png";
+        if (categoria === "incidente") return "https://maps.google.com/mapfiles/ms/icons/red-dot.png";
+        if (categoria === "gastronomico") return "https://maps.google.com/mapfiles/ms/icons/green-dot.png";
+        if (categoria === "servicio") return "https://maps.google.com/mapfiles/ms/icons/orange-dot.png";
+        return "https://maps.google.com/mapfiles/ms/icons/grey-dot.png";
+    }
+
+    // Cargar puntos desde la API
+    fetch('/puntos')
+        .then(response => response.json())
+        .then(data => {
+            data.forEach(p => {
+
+                var icon = L.icon({
+                    iconUrl: getIcon(p.categoria),
+                    iconSize: [30, 30]
+                });
+
+                L.marker([p.lat, p.lon], { icon: icon })
+                    .addTo(map)
+                    .bindPopup(
+                        "<b>" + p.nombre + "</b><br>" +
+                        p.descripcion + "<br>" +
+                        p.categoria
+                    );
+            });
+        });
+
+    // Evento click para agregar puntos
+    map.on('click', function(e) {
+        var lat = e.latlng.lat;
+        var lon = e.latlng.lng;
+
+        var nombre = prompt("Nombre del lugar:");
+        var descripcion = prompt("Descripción:");
+        var categoria = prompt("Categoría (cultural, gastronomico, servicio, incidente):");
+
+        if (nombre && descripcion && categoria) {
+
+            fetch(`/puntos?nombre=${nombre}&descripcion=${descripcion}&categoria=${categoria}&lat=${lat}&lon=${lon}`, {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                alert("Punto agregado correctamente");
+                location.reload();
+            });
+        }
+    });
+
+    // Leyenda de categorías
+    var legend = L.control({position: 'bottomright'});
+
+    legend.onAdd = function (map) {
+        var div = L.DomUtil.create('div', 'info legend');
+
+        div.innerHTML = `
+            <b>Categorías</b><br>
+            <i style="background: blue; width: 12px; height: 12px; display: inline-block;"></i> Cultural<br>
+            <i style="background: red; width: 12px; height: 12px; display: inline-block;"></i> Incidente<br>
+            <i style="background: green; width: 12px; height: 12px; display: inline-block;"></i> Gastronómico<br>
+            <i style="background: orange; width: 12px; height: 12px; display: inline-block;"></i> Servicio
+        `;
+
+        return div;
+    };
+
+    legend.addTo(map);
+</script>
+
+</body>
+</html>
